@@ -5,6 +5,7 @@
 *******************************************************************************/
 #include "isobus/hardware_integration/available_can_drivers.hpp"
 
+#include "ISOBridgeCANPlugin.hpp"
 #include "Main.hpp"
 #include "Settings.hpp"
 #ifdef ISOBUS_AX141150_AVAILABLE
@@ -65,6 +66,8 @@ AgISOVirtualTerminalApplication::MainWindow::MainWindow(juce::String name,
 #ifdef ISOBUS_ANDROIDCANDLELIGHT_AVAILABLE
 	canDrivers.push_back(std::make_shared<AndroidCandleLightDriver>());
 #endif
+	// Last on every platform, so the saved index of every other driver stays the same
+	canDrivers.push_back(std::make_shared<ISOBridgeCANPlugin>("")); // Its Teensy address is set in Configure CAN Hardware
 
 	jassert(!canDrivers.empty()); // You need some kind of CAN interface to run this program!
 	isobus::CANHardwareInterface::set_number_of_can_channels(1);

@@ -45,6 +45,7 @@
 #endif
 #include "isobus/isobus/can_stack_logger.hpp"
 #include "isobus/utility/system_timing.hpp"
+#include "ISOBridgeCANPlugin.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -159,7 +160,8 @@ ServerMainComponent::ServerMainComponent(
 	if (autostart)
 	{
 		// A CANlink may still be starting or joining the WiFi, so it's tried again
-		start_can_interface(!canlink_address().empty());
+		// The ISOBridge's Teensy may also still be booting, so it is tried again too
+		start_can_interface((!canlink_address().empty()) || is_isobridge_assigned());
 		isobus::CANStackLogger::info("AutoStart enabled. Starting CAN hardware interface.");
 	}
 }
@@ -1575,6 +1577,23 @@ void ServerMainComponent::try_reconnect()
 	}
 }
 
+std::uint32_t ServerMainComponent::isobridge_driver_index(const std::vector<std::shared_ptr<isobus::CANHardwarePlugin>> &canDrivers)
+{
+	for (std::uint32_t i = 0; i < canDrivers.size(); i++)
+	{
+		if (nullptr != std::dynamic_pointer_cast<ISOBridgeCANPlugin>(canDrivers.at(i)))
+		{
+			return i;
+		}
+	}
+	return NO_DRIVER_INDEX;
+}
+
+bool ServerMainComponent::is_isobridge_assigned()
+{
+	return nullptr != std::dynamic_pointer_cast<ISOBridgeCANPlugin>(isobus::CANHardwareInterface::get_assigned_can_channel_frame_handler(0));
+}
+
 std::string ServerMainComponent::canlink_address()
 {
 #ifdef ISOBUS_PROEMIONCANLINK_AVAILABLE
@@ -2238,6 +2257,15 @@ void ServerMainComponent::check_load_settings(std::shared_ptr<ValueTree> setting
 			}
 #endif
 
+			if (!child.getProperty("ISOBridgeAddress").isVoid())
+			{
+				const auto isobridgeIndex = isobridge_driver_index(parentCANDrivers);
+				if (NO_DRIVER_INDEX != isobridgeIndex)
+				{
+					std::static_pointer_cast<ISOBridgeCANPlugin>(parentCANDrivers.at(isobridgeIndex))->set_gateway(child.getProperty("ISOBridgeAddress").toString().toStdString());
+				}
+			}
+
 			if (!child.getProperty("CANDriver").isVoid())
 			{
 				auto index = static_cast<std::uint32_t>(static_cast<int>(child.getProperty("CANDriver")));
@@ -2593,6 +2621,11 @@ void ServerMainComponent::save_settings()
 #ifdef ISOBUS_PROEMIONCANLINK_AVAILABLE
 		hardwareSettings.setProperty("CANlinkAddress", String(std::static_pointer_cast<isobus::ProemionCANLinkInterface>(parentCANDrivers.at(CANLINK_DRIVER_INDEX))->get_interface()), nullptr);
 #endif
+
+		if (NO_DRIVER_INDEX != isobridge_driver_index(parentCANDrivers))
+		{
+			hardwareSettings.setProperty("ISOBridgeAddress", String(std::static_pointer_cast<ISOBridgeCANPlugin>(parentCANDrivers.at(isobridge_driver_index(parentCANDrivers)))->get_gateway()), nullptr);
+		}
 
 		if (0xFFFFFFFF != hardwareDriverIndex)
 		{

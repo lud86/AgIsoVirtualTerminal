@@ -120,6 +120,9 @@ public:
 #endif
 	static constexpr std::uint32_t NO_DRIVER_INDEX = 0xFFFFFFFF; ///< No driver
 
+	/// @returns Where the AgOpenGPS ISOBridge driver is in the CAN driver list (always the last one), or NO_DRIVER_INDEX
+	static std::uint32_t isobridge_driver_index(const std::vector<std::shared_ptr<isobus::CANHardwarePlugin>> &canDrivers);
+
 	/// @brief Returns how a driver's saved adapter is found again
 	/// @param[in] driverIndex The index of the driver in the CAN driver list
 	/// @returns By name for drivers chosen by channel, otherwise by serial
@@ -301,6 +304,8 @@ private:
 	/// @brief Returns the address of the Proemion CANlink, if that is the CAN driver in use
 	/// @returns The configured address, or an empty string for any other driver
 	static std::string canlink_address();
+	/// @returns true if the AgOpenGPS ISOBridge is the CAN driver in use
+	static bool is_isobridge_assigned();
 
 	/// @brief Checks in the background if the CANlink answers, because opening one which doesn't blocks for seconds
 	/// @details Each call returns the result of the check started by an earlier call, or starts a new one.

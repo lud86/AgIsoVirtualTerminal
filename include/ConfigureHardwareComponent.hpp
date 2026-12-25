@@ -81,6 +81,7 @@ private:
 	Label adapterNote;
 	TextEditor touCANSerialEditor;
 	TextEditor canlinkAddressEditor;
+	TextEditor isobridgeAddressEditor; ///< IPv4 address of the AgOpenGPS Teensy ISOBridge
 	TextButton okButton;
 	TextButton cancelButton;
 	std::vector<std::shared_ptr<isobus::CANHardwarePlugin>> &parentCANDrivers;

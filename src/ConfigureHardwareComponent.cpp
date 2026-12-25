@@ -26,6 +26,7 @@
 #elif JUCE_LINUX
 #include "isobus/hardware_integration/socket_can_interface.hpp"
 #endif
+#include "ISOBridgeCANPlugin.hpp"
 #ifdef ISOBUS_PROEMIONCANLINK_AVAILABLE
 #include "isobus/hardware_integration/proemion_canlink_interface.hpp"
 #endif
@@ -97,6 +98,20 @@ ConfigureHardwareComponent::ConfigureHardwareComponent(ConfigureHardwareWindow &
 	addChildComponent(canlinkAddressEditor);
 	canlinkAddressEditor.setVisible(ServerMainComponent::CANLINK_DRIVER_INDEX == static_cast<std::uint32_t>(selectedID - 1));
 #endif
+	{
+		const auto isobridgeIndex = ServerMainComponent::isobridge_driver_index(parentCANDrivers);
+		isobridgeAddressEditor.setName("ISOBridge Address");
+		if (ServerMainComponent::NO_DRIVER_INDEX != isobridgeIndex)
+		{
+			isobridgeAddressEditor.setText(std::static_pointer_cast<ISOBridgeCANPlugin>(parentCANDrivers.at(isobridgeIndex))->get_gateway());
+		}
+		isobridgeAddressEditor.setTextToShowWhenEmpty(TRANS("IPv4 address of the Teensy, e.g. 192.168.5.126 (UDP port 9200)"), getLookAndFeel().findColour(TextEditor::textColourId).withAlpha(0.5f));
+		isobridgeAddressEditor.setInputFilter(new TextEditor::LengthAndCharacterRestriction(15, "0123456789."), true);
+		isobridgeAddressEditor.setSize(getWidth() - 20, 30);
+		isobridgeAddressEditor.setTopLeftPosition(10, 124);
+		addChildComponent(isobridgeAddressEditor);
+		isobridgeAddressEditor.setVisible(isobridgeIndex == static_cast<std::uint32_t>(selectedID - 1));
+	}
 	const int adapterY = 124;
 
 	adapterSelector.setName("CAN Adapter");
@@ -231,6 +246,7 @@ StringArray ConfigureHardwareComponent::driver_names()
 #ifdef ISOBUS_ANDROIDCANDLELIGHT_AVAILABLE
 	names.add("candleLight / gs_usb (USB)");
 #endif
+	names.add("AgOpenGPS ISOBridge (Ethernet)"); // Last, as in Main.cpp
 	return names;
 }
 
@@ -242,6 +258,7 @@ void ConfigureHardwareComponent::on_driver_changed()
 #ifdef ISOBUS_PROEMIONCANLINK_AVAILABLE
 	canlinkAddressEditor.setVisible(ServerMainComponent::CANLINK_DRIVER_INDEX == selected_driver_index());
 #endif
+	isobridgeAddressEditor.setVisible(ServerMainComponent::isobridge_driver_index(parentCANDrivers) == selected_driver_index());
 	update_adapter_list();
 	repaint();
 }
@@ -279,6 +296,7 @@ String ConfigureHardwareComponent::supported_drivers()
 #ifdef ISOBUS_ANDROIDCANDLELIGHT_AVAILABLE
 	drivers.add("candleLight / gs_usb");
 #endif
+	drivers.add("AgOpenGPS ISOBridge");
 	return drivers.joinIntoString(", ");
 }
 
@@ -476,6 +494,11 @@ void ConfigureHardwareComponent::apply_selection()
 	}
 #endif
 
+	if (ServerMainComponent::isobridge_driver_index(parentCANDrivers) == driverIndex)
+	{
+		std::static_pointer_cast<ISOBridgeCANPlugin>(parentCANDrivers.at(driverIndex))->set_gateway(isobridgeAddressEditor.getText().trim().toStdString());
+	}
+
 	// The driver and its adapter are applied together, only here, so closing the dialog keeps the previous choice.
 	// A driver that can't list its adapters uses its default.
 	const SavedCANAdapter adapter = (driverIndex == listedDriverIndex) ? adapter_for_item(adapterSelector.getSelectedId()) : SavedCANAdapter();
@@ -518,6 +541,10 @@ void ConfigureHardwareComponent::paint(Graphics &graphics)
 	else if (canlinkAddressEditor.isVisible())
 	{
 		graphics.drawFittedText(TRANS("CANlink IP Address"), canlinkAddressEditor.getBounds().getX(), canlinkAddressEditor.getBounds().getY() - 14, canlinkAddressEditor.getBounds().getWidth(), 12, Justification::centredLeft, 1);
+	}
+	else if (isobridgeAddressEditor.isVisible())
+	{
+		graphics.drawFittedText(TRANS("ISOBridge (Teensy) IP Address"), isobridgeAddressEditor.getBounds().getX(), isobridgeAddressEditor.getBounds().getY() - 14, isobridgeAddressEditor.getBounds().getWidth(), 12, Justification::centredLeft, 1);
 	}
 	else if (adapterSelector.isVisible())
 	{

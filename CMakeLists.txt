@@ -168,6 +168,7 @@ set(AGISOVT_APP_SOURCES
     "src/ASCIILogFile.cpp"
     "src/ConfigureHardwareWindow.cpp"
     "src/ConfigureHardwareComponent.cpp"
+    "src/ISOBridgeCANPlugin.cpp"
     "src/AckSettingsWindow.cpp"
     "src/Settings.cpp"
     "src/UpdateChecker.cpp"
