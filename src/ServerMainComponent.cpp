@@ -26,6 +26,7 @@
 #include "JuceManagedWorkingSetCache.hpp"
 #include "Main.hpp"
 #include "ManufacturerMap.hpp"
+#include "NumberComponent.hpp"
 #include "Settings.hpp"
 
 #include "UILanguage.hpp"
@@ -87,6 +88,7 @@ ServerMainComponent::ServerMainComponent(
 		languageCommandInterface.set_language_code("en");
 	}
 	UILanguage::apply(languageCommandInterface.get_language_code());
+	NumberComponent::set_decimal_symbol(languageCommandInterface.get_commanded_decimal_symbol());
 
 	languageCommandInterface.initialize();
 
@@ -503,9 +505,6 @@ void ServerMainComponent::paint(juce::Graphics &g)
 
 void ServerMainComponent::resized()
 {
-	// This is called when the MainContentComponent is resized.
-	// If you add any child components, this is where you should
-	// update their positions.
 	auto lMenuBarHeight = juce::LookAndFeel::getDefaultLookAndFeel().getDefaultMenuBarHeight();
 	auto lBounds = getLocalBounds();
 
@@ -2403,6 +2402,7 @@ void ServerMainComponent::apply_selected_language()
 {
 	core.get_language_command_interface().send_language_command();
 	UILanguage::apply(core.get_language_command_interface().get_language_code());
+	NumberComponent::set_decimal_symbol(core.get_language_command_interface().get_commanded_decimal_symbol());
 	if (nullptr != diagnosticsWindow)
 	{
 		diagnosticsWindow->update_texts();

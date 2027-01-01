@@ -4,7 +4,9 @@
 ** @copyright  The Open-Agriculture Developers
 *******************************************************************************/
 #include "NumberComponent.hpp"
+#include "JuceManagedWorkingSetCache.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -12,10 +14,17 @@
 #include <sstream>
 #include <string>
 
+char NumberComponent::decimalSymbol = '.';
+
 NumberComponent::NumberComponent(
   std::shared_ptr<isobus::VirtualTerminalServerManagedWorkingSet> workingSet) :
   TextDrawingComponent(workingSet)
 {
+}
+
+void NumberComponent::set_decimal_symbol(isobus::LanguageCommandInterface::DecimalSymbols symbol)
+{
+	decimalSymbol = (isobus::LanguageCommandInterface::DecimalSymbols::Comma == symbol) ? ',' : '.';
 }
 
 void NumberComponent::paintNumber(Graphics &g, bool enabled)
@@ -23,43 +32,33 @@ void NumberComponent::paintNumber(Graphics &g, bool enabled)
 	bool strikeThrough = false;
 	std::uint8_t fontWidth = 0;
 	bool isProportional = false;
-	auto vtColour = parentWorkingSet->get_colour(vtObject()->get_background_color());
-	juce::Colour backgroundColour = Colour::fromFloatRGBA(vtColour.r, vtColour.g, vtColour.b, 1.0f);
+	juce::Colour backgroundColour = JuceManagedWorkingSetCache::get_colour(parentWorkingSet, vtObject()->get_background_color());
 	juce::Colour drawColour = getLookAndFeel().findColour(ListBox::textColourId);
 
 	auto sourceNumber = static_cast<const isobus::NumberVTObject *>(vtObject());
-	auto fontAttrID = sourceNumber->get_font_attributes();
 
-	if (isobus::NULL_OBJECT_ID != fontAttrID)
+	const auto fontAttrID = sourceNumber->get_font_attributes();
+	const auto font = (isobus::NULL_OBJECT_ID != fontAttrID) ? std::dynamic_pointer_cast<isobus::FontAttributes>(parentWorkingSet->get_object_by_id(fontAttrID)) : nullptr;
+
+	if (nullptr != font)
 	{
-		auto child = parentWorkingSet->get_object_by_id(fontAttrID);
-
-		if ((nullptr != child) && (isobus::VirtualTerminalObjectType::FontAttributes == child->get_object_type()))
+		if (font->get_style(isobus::FontAttributes::FontStyleBits::FlashingHidden) && !show)
 		{
-			auto font = std::static_pointer_cast<isobus::FontAttributes>(child);
-			if (font->get_style(isobus::FontAttributes::FontStyleBits::FlashingHidden) && !show)
-			{
-				return;
-			}
-			auto colour = parentWorkingSet->get_colour(font->get_colour());
-			drawColour = Colour::fromFloatRGBA(colour.r, colour.g, colour.b, 1.0f);
-			strikeThrough = font->get_style(isobus::FontAttributes::FontStyleBits::CrossedOut);
-			fontWidth = font->get_font_width_pixels();
-			prepare_text_painting(g, font, '1', drawColour, backgroundColour);
-			isProportional = font->get_style(isobus::FontAttributes::FontStyleBits::ProportionalFontRendering);
+			return;
 		}
+		drawColour = JuceManagedWorkingSetCache::get_colour(parentWorkingSet, font->get_colour());
+		strikeThrough = font->get_style(isobus::FontAttributes::FontStyleBits::CrossedOut);
+		fontWidth = font->get_font_width_pixels();
+		prepare_text_painting(g, font, '1', drawColour, backgroundColour);
+		isProportional = font->get_style(isobus::FontAttributes::FontStyleBits::ProportionalFontRendering);
 	}
 
 	std::uint32_t rawValue = sourceNumber->get_value();
-	if (isobus::NULL_OBJECT_ID != sourceNumber->get_variable_reference())
-	{
-		auto child = sourceNumber->get_object_by_id(sourceNumber->get_variable_reference(), parentWorkingSet->get_object_tree());
+	const auto variable = std::dynamic_pointer_cast<isobus::NumberVariable>(sourceNumber->get_object_by_id(sourceNumber->get_variable_reference(), parentWorkingSet->get_object_tree()));
 
-		if ((nullptr != child) &&
-		    (isobus::VirtualTerminalObjectType::NumberVariable == child->get_object_type()))
-		{
-			rawValue = std::static_pointer_cast<isobus::NumberVariable>(child)->get_value();
-		}
+	if (nullptr != variable)
+	{
+		rawValue = variable->get_value();
 	}
 	const double scaledValue = (static_cast<double>(rawValue) + sourceNumber->get_offset()) * get_decimal_scale(sourceNumber->get_scale());
 
@@ -91,6 +90,7 @@ void NumberComponent::paintNumber(Graphics &g, bool enabled)
 		}
 		valueText << (isExponential ? std::scientific : std::fixed) << std::uppercase << std::setprecision(sourceNumber->get_number_of_decimals()) << displayedValue;
 		std::string text = valueText.str();
+		std::replace(text.begin(), text.end(), '.', decimalSymbol);
 		const Font numberFont = g.getCurrentFont();
 		const float zeroWidth = (sourceNumber->get_option(isobus::NumberVTObject::Options::DisplayLeadingZeros) && isProportional) ? GlyphArrangement::getStringWidth(numberFont, "0") : 0.0f;
 		if (0.0f < zeroWidth)
